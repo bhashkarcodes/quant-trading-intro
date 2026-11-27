@@ -41,7 +41,6 @@ It is a **guided project**. You get resources and weekly check-ins, and you buil
 
 ### Week 1: Getting comfortable with market data
 Pull real stock prices using Python, plot them, and learn the basic ideas of returns, volatility and correlation.
-👉 [Week 1 resources](./Week_1/README.md)
 
 ### Week 2: Spotting patterns
 Trends, moving averages and a basic intro to time series. We also look at why predicting prices is harder than it sounds.
