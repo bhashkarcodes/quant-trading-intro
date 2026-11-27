@@ -1,0 +1,408 @@
+# Week 1: Getting Comfortable with Market Data
+
+**Time needed:** about 4 hours
+
+Welcome to Week 1. Everything you need for this week is explained right here in this file, so you can read it top to bottom and try the code as you go. Helpful links for going deeper are collected at the very end.
+
+By the end of this week you will be able to:
+
+- Download real historical stock prices using Python
+- Handle that data with pandas
+- Plot prices and compare different stocks
+- Calculate returns, volatility and correlation, the three ideas that show up in almost everything in quant finance
+
+Don't worry if some of the terms sound new. We will explain each one when it comes up.
+
+---
+
+## Suggested plan (4 hours)
+
+| Part | Time | What you will do |
+|---|---|---|
+| 0 | 10 min | Set up Google Colab |
+| 1 | 50 min | Python and pandas refresher |
+| 2 | 1 hr | Understanding market data and pulling it with yfinance |
+| 3 | 1 hr 10 min | Returns, volatility and correlation |
+| 4 | 50 min | Weekly assignment |
+
+This is only a guide. Go faster where you are comfortable and slower where you are not.
+
+---
+
+## Part 0: Setup (10 min)
+
+We will use **Google Colab**, which lets you run Python in your browser. No installation needed.
+
+1. Go to [colab.research.google.com](https://colab.research.google.com) and sign in with your Google account.
+2. Click **New notebook**.
+3. In the first cell, run this once to make sure everything is installed:
+
+```python
+!pip install yfinance --quiet
+```
+
+4. In the next cell, import the libraries we will use all week:
+
+```python
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import yfinance as yf
+```
+
+To run a cell, press **Shift + Enter**. Keep adding cells as you follow along.
+
+---
+
+## Part 1: Python and pandas refresher (50 min)
+
+If you already know Python and pandas, skim this part and jump to Part 2. If you are newer, don't try to memorise things. Just run each example and change a few numbers to see what happens.
+
+### 1.1 Python basics you will actually use
+
+**Variables and lists**
+
+```python
+price = 150.5
+stocks = ["AAPL", "MSFT", "TCS.NS"]
+print(stocks[0])        # AAPL (counting starts from 0)
+print(len(stocks))      # 3
+```
+
+**Loops**
+
+```python
+for s in stocks:
+    print("Looking at", s)
+```
+
+**Functions**
+
+```python
+def percent_change(old, new):
+    return (new - old) / old * 100
+
+print(percent_change(100, 105))   # 5.0
+```
+
+That small function is already the core of what we do this week: measuring how much a price changed.
+
+### 1.2 NumPy in one minute
+
+NumPy gives you fast arrays and maths functions.
+
+```python
+a = np.array([1, 2, 3, 4])
+print(a.mean())     # 2.5
+print(a.std())      # standard deviation
+print(np.log(a))    # log of every element
+```
+
+The big idea: you can do maths on a whole array at once without writing a loop.
+
+### 1.3 pandas in a few minutes
+
+pandas is the main tool for working with tables of data. Two things to know:
+
+- A **Series** is a single column of data.
+- A **DataFrame** is a table made of several columns.
+
+```python
+df = pd.DataFrame({
+    "Stock": ["AAPL", "MSFT", "TCS"],
+    "Price": [190, 410, 3900],
+})
+
+print(df.head())          # first few rows
+print(df["Price"])        # select one column
+print(df["Price"].mean()) # average of a column
+```
+
+For market data, the **index** of the table is usually the date. That lets you slice by date easily:
+
+```python
+# example: all rows between two dates
+subset = df.loc["2024-01-01":"2024-06-30"]
+```
+
+Functions you will use a lot: `.head()`, `.tail()`, `.mean()`, `.std()`, `.dropna()`, `.corr()`, `.plot()`.
+
+**Quick check:** can you create a small DataFrame, pick one column, and compute its average? If yes, you are ready for Part 2.
+
+---
+
+## Part 2: Understanding market data (1 hr)
+
+### 2.1 A few terms, explained simply
+
+- **Stock**: a small piece of ownership in a company. Its price changes during the day as people buy and sell.
+- **Ticker**: the short code for a stock. `AAPL` is Apple, `MSFT` is Microsoft. For Indian stocks on the NSE, you add `.NS`, so Reliance is `RELIANCE.NS` and TCS is `TCS.NS`.
+- **Trading day**: a day the market is open. Weekends and holidays are skipped, so a year has roughly **252 trading days**, not 365. Remember this number, we will use it later.
+- **OHLCV**: the five numbers recorded for every trading day.
+  - **O**pen: price when the market opened
+  - **H**igh: highest price that day
+  - **L**ow: lowest price that day
+  - **C**lose: price when the market closed
+  - **V**olume: how many shares were traded
+- **Adjusted close**: the closing price corrected for events like stock splits and dividends. Without this correction, a 2-for-1 split would look like the price suddenly halved, even though nothing bad happened. For analysis, always use the adjusted price.
+
+### 2.2 Downloading data with yfinance
+
+`yfinance` is a free library that pulls data from Yahoo Finance.
+
+```python
+prices = yf.download("AAPL", start="2023-01-01", auto_adjust=True)["Close"].squeeze()
+print(prices.head())
+```
+
+A few notes on this line:
+
+- `start="2023-01-01"` is the date we want data from. You can also add `end="..."`.
+- `auto_adjust=True` means the Close price is already adjusted for splits and dividends, which is what we want.
+- `["Close"]` picks only the closing price column.
+- `.squeeze()` turns the result into a simple Series. Newer versions of yfinance return slightly fancier tables, and this keeps things simple.
+
+Let's plot it:
+
+```python
+prices.plot(figsize=(10, 4), title="AAPL closing price")
+plt.ylabel("Price (USD)")
+plt.show()
+```
+
+Try changing the ticker and the dates. If you get an empty table, double check the spelling of the ticker.
+
+### 2.3 Downloading several stocks at once
+
+Pass a list of tickers:
+
+```python
+tickers = ["AAPL", "MSFT", "TCS.NS", "RELIANCE.NS", "TSLA"]
+prices = yf.download(tickers, start="2023-01-01", auto_adjust=True)["Close"]
+
+print(prices.head())
+print(prices.shape)
+```
+
+Now `prices` is a table with one column per stock and one row per date.
+
+One thing to watch for: US and Indian markets have different holidays, so some rows may have missing values (`NaN`). For now, clean it up with:
+
+```python
+prices = prices.dropna()
+```
+
+### 2.4 Comparing stocks fairly: normalising prices
+
+If you plot AAPL (around 190 dollars) and TCS (around 3900 rupees) on the same chart, the numbers are on totally different scales and the chart is useless. The fix is to **rebase everything to 100** at the start:
+
+```python
+normalised = prices / prices.iloc[0] * 100
+normalised.plot(figsize=(11, 5), title="Prices rebased to 100")
+plt.ylabel("Value of 100 invested on day 1")
+plt.show()
+```
+
+Now you can read the chart directly: a line ending at 150 means that stock grew 50 percent over the period. This is a very common chart in finance.
+
+---
+
+## Part 3: Returns, volatility and correlation (1 hr 10 min)
+
+This is the heart of the week. Take your time here.
+
+### 3.1 Returns
+
+**Why not just use prices?** Saying "the price went up by 5 rupees" means nothing without context. 5 rupees on a 50 rupee stock is a big move. 5 rupees on a 5000 rupee stock is nothing. A **return** is the change as a percentage of the starting price, which makes stocks comparable.
+
+**Simple return:**
+
+```
+return = (today's price - yesterday's price) / yesterday's price
+```
+
+Example: price goes from 100 to 102. Return = (102 - 100) / 100 = 0.02, which is 2 percent.
+
+In pandas this is one line:
+
+```python
+returns = prices.pct_change().dropna()
+print(returns.head())
+```
+
+`pct_change()` calculates the simple return for every day. The first row has no previous day, so it gives `NaN`, which is why we use `.dropna()`.
+
+**Log return:**
+
+```
+log return = ln(today's price / yesterday's price)
+```
+
+For the same example, ln(102 / 100) = 0.0198. Very close to 2 percent. For small daily moves, simple and log returns are almost the same.
+
+```python
+log_returns = np.log(prices / prices.shift(1)).dropna()
+```
+
+(`prices.shift(1)` just moves the prices down by one day, so each row sees yesterday's price.)
+
+**So why do people use log returns at all?** Because they **add up over time**, and simple returns do not.
+
+Say a stock goes 100 to 110 to 99.
+- Simple returns: +10 percent, then -10 percent. If you add these you get 0, but the stock actually lost 1 percent (100 to 99). Wrong.
+- Log returns: +0.0953, then -0.1054. Add them and you get -0.0101, which matches the true -1 percent loss. Correct.
+
+You do not need to master this today. Just remember: simple returns are easier to understand, log returns are easier to work with mathematically. We will use both.
+
+**Cumulative returns** (how much you would have made overall):
+
+```python
+cumulative = (1 + returns).cumprod()
+cumulative.plot(figsize=(11, 5), title="Growth of 1 rupee/dollar invested")
+plt.show()
+```
+
+### 3.2 Average return
+
+```python
+print(returns.mean())
+```
+
+This gives the average **daily** return for each stock. It will be a tiny number like 0.0008, which is 0.08 percent per day. That is normal.
+
+### 3.3 Volatility
+
+**Volatility** tells you how much returns jump around. A calm stock has small daily moves. A wild stock has big ones. In practice, volatility is just the **standard deviation of returns**.
+
+```python
+daily_vol = returns.std()
+print(daily_vol)
+```
+
+Daily numbers are hard to interpret, so people usually **annualise** volatility by multiplying by the square root of 252 (the number of trading days in a year):
+
+```python
+annual_vol = returns.std() * np.sqrt(252)
+print(annual_vol)
+```
+
+Example: a daily volatility of 1 percent becomes about 15.9 percent per year. Stocks with annual volatility of 15 to 25 percent are fairly calm, and 40 percent or more is quite wild.
+
+**Rolling volatility:** volatility is not constant. It goes up during scary periods and calms down in quiet ones. To see this, calculate it over a moving 30-day window:
+
+```python
+rolling_vol = returns.rolling(30).std() * np.sqrt(252)
+rolling_vol.plot(figsize=(11, 5), title="30-day rolling annualised volatility")
+plt.show()
+```
+
+Look for spikes. They usually match big news events.
+
+### 3.4 Risk and return together
+
+A very simple summary table to build:
+
+```python
+summary = pd.DataFrame({
+    "Avg daily return": returns.mean(),
+    "Annual volatility": returns.std() * np.sqrt(252),
+})
+print(summary)
+```
+
+Notice the pattern: stocks with higher volatility are riskier. Whether they actually gave higher returns is something you can check yourself.
+
+### 3.5 Correlation
+
+**Correlation** tells you whether two stocks tend to move together. It is a number between -1 and 1.
+
+- Close to **1**: they move together (when one goes up, the other usually does too)
+- Close to **0**: no real relationship
+- Close to **-1**: they move in opposite directions
+
+Why does it matter? If you hold two stocks that move together, you are not really spread out. If they are not correlated, one can cushion the other. This idea (called diversification) is the base of portfolio theory, which you can explore later.
+
+```python
+corr = returns.corr()
+print(corr)
+```
+
+Always calculate correlation on **returns**, not on prices. Prices that both trend upward will look correlated even when they are unrelated, which gives misleading answers.
+
+**Heatmap** to make it easy to read:
+
+```python
+import seaborn as sns
+
+plt.figure(figsize=(7, 5))
+sns.heatmap(corr, annot=True, cmap="coolwarm", vmin=-1, vmax=1)
+plt.title("Correlation of daily returns")
+plt.show()
+```
+
+Each box shows the correlation of a pair of stocks. Which two are the most similar? Does that make sense (same country, same industry)?
+
+---
+
+## Part 4: Weekly assignment (50 min)
+
+Put everything into a **single notebook**.
+
+**Task:** Pick **5 stocks** of your choice (a mix of Indian and global ones is totally fine) and:
+
+1. Download at least 2 years of daily data for all 5.
+2. Plot the closing prices, rebased to 100 so they can sit on one chart.
+3. Calculate the daily returns for each stock.
+4. Make a small table with the average daily return and annualised volatility of each stock.
+5. Plot the 30-day rolling volatility for all 5.
+6. Calculate the correlation between the stocks and show it as a heatmap.
+7. Write 3 to 4 lines on what you noticed:
+   - Which stock was the most volatile?
+   - Which two stocks moved most closely together?
+   - Anything that surprised you?
+
+**Bonus (optional):** For one stock, calculate both simple and log returns and compare them. How big is the difference? What happens if you add up each one over the whole period?
+
+**Submission:** Push your notebook to the repo (instructions will be shared at the check-in), or share the Colab link with the mentor.
+
+Remember the goal is not a perfect notebook. It is to get comfortable, so if something does not work, ask.
+
+---
+
+## Common problems and fixes
+
+- **The table is empty or has an error:** check the ticker spelling and the dates. Wait a minute and run it again, since Yahoo sometimes limits requests.
+- **Column names look strange (two-level headers):** this can happen with newer yfinance versions when downloading one stock. Use `.squeeze()` as shown above, or `df.columns = df.columns.droplevel(1)`.
+- **NaN values everywhere:** the first row of returns is always `NaN`, and US and Indian holidays do not match. Use `.dropna()`.
+- **The chart looks squashed:** change `figsize=(11, 5)` to something bigger.
+- **`NameError`:** you probably skipped a cell. Run all cells from the top using **Runtime > Run all**.
+
+---
+
+## What we covered, and what comes next
+
+This week you learned how to get price data and measure how stocks behave: how much they move (returns), how wildly (volatility), and how they relate to each other (correlation). Next week we use these building blocks to look for patterns over time.
+
+---
+
+## Helpful links
+
+**Python, NumPy and pandas**
+- [Kaggle Learn: Python](https://www.kaggle.com/learn/python) (short, free, with exercises)
+- [Kaggle Learn: Pandas](https://www.kaggle.com/learn/pandas)
+- [10 minutes to pandas](https://pandas.pydata.org/docs/user_guide/10min.html) (official quick intro)
+- [NumPy: the absolute basics for beginners](https://numpy.org/doc/stable/user/absolute_beginners.html)
+- [The Python Tutorial (official)](https://docs.python.org/3/tutorial/)
+
+**Data and plotting**
+- [yfinance on GitHub](https://github.com/ranaroussi/yfinance) (usage and examples)
+- [Kaggle Learn: Data Visualization](https://www.kaggle.com/learn/data-visualization)
+- [Matplotlib tutorials](https://matplotlib.org/stable/tutorials/index.html)
+- [Seaborn heatmap documentation](https://seaborn.pydata.org/generated/seaborn.heatmap.html)
+- [Google Colab](https://colab.research.google.com)
+
+**Finance concepts**
+- [Investopedia: Stock](https://www.investopedia.com/terms/s/stock.asp)
+- [Investopedia: Rate of Return](https://www.investopedia.com/terms/r/rateofreturn.asp)
+- [Investopedia: Volatility](https://www.investopedia.com/terms/v/volatility.asp)
+- [Investopedia: Correlation](https://www.investopedia.com/terms/c/correlation.asp)
